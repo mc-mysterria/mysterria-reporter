@@ -15,6 +15,9 @@ repositories {
         url = "https://nexus.mysterria.net/repository/plugin-public/"
     }
     maven {
+        url = "https://nexus.mysterria.net/repository/plugin-snapshots/"
+    }
+    maven {
         url = "https://repo.incredibleplugins.com/releases"
     }
 }
