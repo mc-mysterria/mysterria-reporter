@@ -28,7 +28,7 @@ dependencies {
     compileOnly("io.javalin:javalin:7.2.3")
     compileOnly("io.javalin.community.openapi:openapi-specification:7.2.3")
     compileOnly("com.fasterxml.jackson.core:jackson-databind:2.22.4")
-    compileOnly("dev.ua.ikeepcalm:circle-of-imagination-api:1.5.2-SNAPSHOT")
+    compileOnly("dev.ua.ikeepcalm:circle-of-imagination-api:1.6.1-SNAPSHOT")
     compileOnly("com.incredibleplugins:lands-api:7.27.1")
 
     compileOnly("org.projectlombok:lombok:1.18.48")

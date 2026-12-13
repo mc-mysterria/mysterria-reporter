@@ -1,7 +1,7 @@
 package net.mysterria.reporter;
 
 import dev.ua.ikeepcalm.catwalk.hub.webserver.services.CatWalkWebserverService;
-import dev.ua.ikeepcalm.coi.api.CircleOfImaginationAPI;
+import dev.ua.ikeepcalm.coi.api.CircleOfImaginationApi;
 import lombok.Getter;
 import net.mysterria.reporter.command.admin.ReporterCommand;
 import net.mysterria.reporter.config.ReporterConfig;
@@ -31,7 +31,7 @@ public class MysterriaReporter extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
 
-        CircleOfImaginationAPI coi = getServer().getServicesManager().load(CircleOfImaginationAPI.class);
+        CircleOfImaginationApi coi = getServer().getServicesManager().load(CircleOfImaginationApi.class);
         CatWalkWebserverService webserver = getServer().getServicesManager().load(CatWalkWebserverService.class);
         if (coi == null || webserver == null) {
             getLogger().severe("CircleOfImagination or CatWalk is not available, disabling");
@@ -41,7 +41,7 @@ public class MysterriaReporter extends JavaPlugin {
 
         ReporterConfig config = ReporterConfig.load(getConfig());
         pathwayService = new PathwayService(this, coi, config);
-        BeyonderService beyonderService = new BeyonderService(this, coi, pathwayService);
+        BeyonderService beyonderService = new BeyonderService(this);
 
         webserver.registerHandlers(new PathwayEndpoints(pathwayService, config));
         webserver.registerHandlers(new BeyonderEndpoints(beyonderService, config));
@@ -49,10 +49,11 @@ public class MysterriaReporter extends JavaPlugin {
         if (config.isBackendEnabled()) {
             startProfiles(coi, config);
         }
+        getLogger().warning("Blessing and rebirth are disabled: CircleOfImagination 1.6 has no offline Beyonder API");
         new ReporterCommand(this);
     }
 
-    private void startProfiles(CircleOfImaginationAPI coi, ReporterConfig config) {
+    private void startProfiles(CircleOfImaginationApi coi, ReporterConfig config) {
         worldUid = getServer().getWorlds().getFirst().getUID();
         profilePushService = new ProfilePushService(new BackendClient(config, getLogger()), config, getLogger(), worldUid);
         LandLookup lands = getServer().getPluginManager().isPluginEnabled("Lands") ? new LandLookup(this) : null;

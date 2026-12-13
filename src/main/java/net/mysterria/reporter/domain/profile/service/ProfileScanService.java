@@ -1,9 +1,8 @@
 package net.mysterria.reporter.domain.profile.service;
 
 import com.google.gson.Gson;
-import dev.ua.ikeepcalm.coi.api.CircleOfImaginationAPI;
-import dev.ua.ikeepcalm.coi.api.model.BeyonderData;
-import dev.ua.ikeepcalm.coi.api.model.PathwayData;
+import dev.ua.ikeepcalm.coi.api.CircleOfImaginationApi;
+import dev.ua.ikeepcalm.coi.api.model.PathwayView;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import net.mysterria.reporter.domain.profile.model.source.PushOutcome;
@@ -26,7 +25,7 @@ public class ProfileScanService {
     private static final Path COI = PLUGINS.resolve("CircleOfImagination").resolve("data");
     private static final Path MAP = PLUGINS.resolve("MysterriaMap");
 
-    private final CircleOfImaginationAPI coi;
+    private final CircleOfImaginationApi coi;
     private final ProfilePushService push;
     private final Logger logger;
     private final Gson gson = new Gson();
@@ -98,14 +97,12 @@ public class ProfileScanService {
         String raw = text(yaml(file), "player-id");
         if (raw == null) return Map.of();
         UUID uuid = UUID.fromString(raw);
-        BeyonderData data = coi.getBeyonderData(uuid);
-        if (data == null) return Map.of();
-        return data.pathways().stream()
-                .min(Comparator.comparingInt(PathwayData::lowestSequenceLevel))
+        return coi.beyonders().find(uuid)
+                .flatMap(view -> view.getOwnedPathways().stream().min(Comparator.comparingInt(PathwayView::getSequence)))
                 .<Map<UUID, Object>>map(primary -> Map.of(uuid, Map.of(
-                        "name", primary.name(),
-                        "sequence", primary.lowestSequenceLevel(),
-                        "acting", primary.getActingPercentage())))
+                        "name", primary.getKey(),
+                        "sequence", primary.getSequence(),
+                        "acting", primary.getRequired() > 0 ? (double) primary.getActing() / primary.getRequired() : 0.0)))
                 .orElse(Map.of());
     }
 
@@ -117,7 +114,7 @@ public class ProfileScanService {
     }
 
     private Map<UUID, Object> church(Path file) {
-        Map<?, ?> yaml = yaml(file);
+        Map<?, ?> yaml = section(yaml(file), "data");
         String leader = text(yaml, "leader-id");
         if (leader == null) return Map.of();
         long foundedAt = longOf(section(yaml, "admin-long-overrides"), "founded-at", longOf(yaml, "founded-at", 0));
@@ -164,7 +161,7 @@ public class ProfileScanService {
 
     private Map<UUID, Object> uniqueness(Path file) {
         Map<UUID, Object> uniqueness = new HashMap<>();
-        yaml(file).forEach((id, holder) -> {
+        section(yaml(file), "records").forEach((id, holder) -> {
             String type = holder instanceof Map<?, ?> fields ? text(fields, "type") : null;
             if (type == null) return;
             uniqueness.put(UUID.fromString(id.toString()), Map.of(

@@ -1,8 +1,7 @@
 package net.mysterria.reporter.domain.pathway.service;
 
-import dev.ua.ikeepcalm.coi.api.CircleOfImaginationAPI;
-import dev.ua.ikeepcalm.coi.api.model.BeyonderData;
-import dev.ua.ikeepcalm.coi.api.model.PathwayData;
+import dev.ua.ikeepcalm.coi.api.CircleOfImaginationApi;
+import dev.ua.ikeepcalm.coi.api.model.PathwayView;
 import lombok.Data;
 import net.mysterria.reporter.MysterriaReporter;
 import net.mysterria.reporter.config.ReporterConfig;
@@ -18,21 +17,20 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class PathwayService {
 
     private final MysterriaReporter plugin;
-    private final CircleOfImaginationAPI coi;
+    private final CircleOfImaginationApi coi;
     private final ReporterConfig config;
     private final Map<String, CachedPathway> playerCache = new ConcurrentHashMap<>();
     private final AtomicBoolean refreshing = new AtomicBoolean();
     private final BukkitTask refreshTask;
     private volatile BeyonderRoster roster;
 
-    public PathwayService(MysterriaReporter plugin, CircleOfImaginationAPI coi, ReporterConfig config) {
+    public PathwayService(MysterriaReporter plugin, CircleOfImaginationApi coi, ReporterConfig config) {
         this.plugin = plugin;
         this.coi = coi;
         this.config = config;
@@ -65,10 +63,8 @@ public class PathwayService {
         }
         try {
             List<PlayerPathway> beyonders = Arrays.stream(Bukkit.getOfflinePlayers())
-                    .map(OfflinePlayer::getName)
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .filter(coi::isBeyonder)
+                    .filter(player -> player.getName() != null)
+                    .filter(player -> coi.beyonders().isBeyonder(player.getUniqueId()))
                     .map(this::loadPathway)
                     .filter(PlayerPathway::isBeyonder)
                     .toList();
@@ -107,17 +103,20 @@ public class PathwayService {
     }
 
     private PlayerPathway loadPathway(String playerName) {
-        if (!coi.isBeyonder(playerName)) {
-            return PlayerPathway.notBeyonder(playerName);
-        }
-        BeyonderData data = coi.getBeyonderData(playerName);
-        if (data == null) {
-            return PlayerPathway.notBeyonder(playerName);
-        }
-        return data.pathways().stream()
-                .min(Comparator.comparingInt(PathwayData::lowestSequenceLevel))
-                .map(primary -> new PlayerPathway(playerName, true, primary.name(), primary.lowestSequenceLevel(), primary.getActingPercentage()))
+        OfflinePlayer player = Bukkit.getOfflinePlayerIfCached(playerName);
+        return player == null ? PlayerPathway.notBeyonder(playerName) : loadPathway(player);
+    }
+
+    private PlayerPathway loadPathway(OfflinePlayer player) {
+        String playerName = player.getName();
+        return coi.beyonders().find(player.getUniqueId())
+                .flatMap(view -> view.getOwnedPathways().stream().min(Comparator.comparingInt(PathwayView::getSequence)))
+                .map(primary -> new PlayerPathway(playerName, true, primary.getKey(), primary.getSequence(), actingFraction(primary)))
                 .orElse(PlayerPathway.notBeyonder(playerName));
+    }
+
+    private static double actingFraction(PathwayView pathway) {
+        return pathway.getRequired() > 0 ? (double) pathway.getActing() / pathway.getRequired() : 0.0;
     }
 
     private void cache(PlayerPathway pathway) {
