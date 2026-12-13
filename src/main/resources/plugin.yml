@@ -1,7 +1,7 @@
 name: MysterriaReporter
 version: '${version}'
 main: net.mysterria.reporter.MysterriaReporter
-api-version: '26.3'
+api-version: '26.4'
 authors: [ Mysterria ]
 description: "Automated report system for obtaining meta-data"
 website: "https://mysterria.net"
