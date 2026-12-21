@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-MysterriaReporter is a Paper 26.3 plugin exposing Circle of Imagination data over CatWalk 0.9 (Javalin 7). README.md
+MysterriaReporter is a Paper 26.4 plugin exposing Circle of Imagination data over CatWalk 0.9 (Javalin 7). README.md
 documents every endpoint and the response contract.
 
 ## Build
