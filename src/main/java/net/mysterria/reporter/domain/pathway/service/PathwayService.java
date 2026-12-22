@@ -17,7 +17,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class PathwayService {
@@ -64,7 +67,6 @@ public class PathwayService {
         try {
             List<PlayerPathway> beyonders = Arrays.stream(Bukkit.getOfflinePlayers())
                     .filter(player -> player.getName() != null)
-                    .filter(player -> coi.beyonders().isBeyonder(player.getUniqueId()))
                     .map(this::loadPathway)
                     .filter(PlayerPathway::isBeyonder)
                     .toList();
@@ -76,6 +78,21 @@ public class PathwayService {
             return roster;
         } finally {
             refreshing.set(false);
+        }
+    }
+
+    /** CoI answers only on the main thread: a caller on another thread waits a tick, so it must hold no lock the main thread takes. */
+    public Optional<PathwayView> primaryPathway(UUID playerId) {
+        if (Bukkit.isPrimaryThread()) {
+            return readPrimary(playerId);
+        }
+        try {
+            return Bukkit.getScheduler().callSyncMethod(plugin, () -> readPrimary(playerId)).get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while reading Beyonder " + playerId, e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Could not read Beyonder " + playerId, e.getCause());
         }
     }
 
@@ -109,10 +126,14 @@ public class PathwayService {
 
     private PlayerPathway loadPathway(OfflinePlayer player) {
         String playerName = player.getName();
-        return coi.beyonders().find(player.getUniqueId())
-                .flatMap(view -> view.getOwnedPathways().stream().min(Comparator.comparingInt(PathwayView::getSequence)))
+        return primaryPathway(player.getUniqueId())
                 .map(primary -> new PlayerPathway(playerName, true, primary.getKey(), primary.getSequence(), actingFraction(primary)))
                 .orElse(PlayerPathway.notBeyonder(playerName));
+    }
+
+    private Optional<PathwayView> readPrimary(UUID playerId) {
+        return coi.beyonders().find(playerId)
+                .flatMap(view -> view.getOwnedPathways().stream().min(Comparator.comparingInt(PathwayView::getSequence)));
     }
 
     private static double actingFraction(PathwayView pathway) {

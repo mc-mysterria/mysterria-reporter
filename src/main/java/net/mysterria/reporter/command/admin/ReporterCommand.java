@@ -86,8 +86,10 @@ public class ReporterCommand {
             return Command.SINGLE_SUCCESS;
         }
         plugin.getProfilePushService().reset();
-        plugin.getProfileScanService().reset();
-        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, plugin.getProfileScanService()::scan);
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            plugin.getProfileScanService().reset();
+            plugin.getProfileScanService().scan();
+        });
         sender.sendMessage(Component.text("Backfill started.", NamedTextColor.GREEN));
         return Command.SINGLE_SUCCESS;
     }

@@ -47,19 +47,19 @@ public class MysterriaReporter extends JavaPlugin {
         webserver.registerHandlers(new BeyonderEndpoints(beyonderService, config));
         webserver.registerHandlers(new ReportEndpoints(config));
         if (config.isBackendEnabled()) {
-            startProfiles(coi, config);
+            startProfiles(config);
         }
         getLogger().warning("Blessing and rebirth are disabled: CircleOfImagination 1.6 has no offline Beyonder API");
         new ReporterCommand(this);
     }
 
-    private void startProfiles(CircleOfImaginationApi coi, ReporterConfig config) {
+    private void startProfiles(ReporterConfig config) {
         worldUid = getServer().getWorlds().getFirst().getUID();
         profilePushService = new ProfilePushService(new BackendClient(config, getLogger()), config, getLogger(), worldUid);
         LandLookup lands = getServer().getPluginManager().isPluginEnabled("Lands") ? new LandLookup(this) : null;
         PresenceService presence = new PresenceService(this, profilePushService, lands);
         presence.loadTitlePermissions();
-        profileScanService = new ProfileScanService(coi, profilePushService, getLogger());
+        profileScanService = new ProfileScanService(pathwayService, profilePushService, getLogger());
         getLogger().info("Profile push enabled for world " + worldUid + (config.isBackendDryRun() ? " (dry run)" : ""));
         long heartbeatTicks = config.getHeartbeatSeconds() * 20L;
         getServer().getScheduler().runTaskTimer(this, presence::beat, heartbeatTicks, heartbeatTicks);

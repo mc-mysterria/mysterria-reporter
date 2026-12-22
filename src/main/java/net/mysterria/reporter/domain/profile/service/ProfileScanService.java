@@ -1,10 +1,9 @@
 package net.mysterria.reporter.domain.profile.service;
 
 import com.google.gson.Gson;
-import dev.ua.ikeepcalm.coi.api.CircleOfImaginationApi;
-import dev.ua.ikeepcalm.coi.api.model.PathwayView;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import net.mysterria.reporter.domain.pathway.service.PathwayService;
 import net.mysterria.reporter.domain.profile.model.source.PushOutcome;
 import net.mysterria.reporter.util.file.FileStamp;
 import net.mysterria.reporter.util.file.StableFiles;
@@ -25,7 +24,7 @@ public class ProfileScanService {
     private static final Path COI = PLUGINS.resolve("CircleOfImagination").resolve("data");
     private static final Path MAP = PLUGINS.resolve("MysterriaMap");
 
-    private final CircleOfImaginationApi coi;
+    private final PathwayService pathways;
     private final ProfilePushService push;
     private final Logger logger;
     private final Gson gson = new Gson();
@@ -97,8 +96,7 @@ public class ProfileScanService {
         String raw = text(yaml(file), "player-id");
         if (raw == null) return Map.of();
         UUID uuid = UUID.fromString(raw);
-        return coi.beyonders().find(uuid)
-                .flatMap(view -> view.getOwnedPathways().stream().min(Comparator.comparingInt(PathwayView::getSequence)))
+        return pathways.primaryPathway(uuid)
                 .<Map<UUID, Object>>map(primary -> Map.of(uuid, Map.of(
                         "name", primary.getKey(),
                         "sequence", primary.getSequence(),
