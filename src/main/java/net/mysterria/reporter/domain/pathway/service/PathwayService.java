@@ -7,10 +7,13 @@ import net.mysterria.reporter.MysterriaReporter;
 import net.mysterria.reporter.config.ReporterConfig;
 import net.mysterria.reporter.domain.pathway.model.BeyonderRoster;
 import net.mysterria.reporter.domain.pathway.model.PlayerPathway;
+import net.mysterria.reporter.util.file.FileStamp;
+import net.mysterria.reporter.util.file.StableFiles;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -25,10 +28,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class PathwayService {
 
+    private static final Path BEYONDERS = Path.of("plugins", "CircleOfImagination", "data", "beyonders");
+
     private final MysterriaReporter plugin;
     private final CircleOfImaginationApi coi;
     private final ReporterConfig config;
     private final Map<String, CachedPathway> playerCache = new ConcurrentHashMap<>();
+    private final Map<UUID, OfflinePathway> offlinePathways = new ConcurrentHashMap<>();
     private final AtomicBoolean refreshing = new AtomicBoolean();
     private final BukkitTask refreshTask;
     private volatile BeyonderRoster roster;
@@ -98,10 +104,12 @@ public class PathwayService {
 
     public void invalidate(String playerName) {
         playerCache.remove(playerName.toLowerCase(Locale.ROOT));
+        offlinePathways.values().removeIf(known -> known.pathway.getPlayerName().equalsIgnoreCase(playerName));
     }
 
     public void invalidateAll() {
         playerCache.clear();
+        offlinePathways.clear();
         roster = null;
     }
 
@@ -124,7 +132,25 @@ public class PathwayService {
         return player == null ? PlayerPathway.notBeyonder(playerName) : loadPathway(player);
     }
 
+    /** CoI reads an offline player's file on the main thread, so it is asked again only once that file has changed. */
     private PlayerPathway loadPathway(OfflinePlayer player) {
+        if (player.isOnline()) {
+            return askCoi(player);
+        }
+        UUID playerId = player.getUniqueId();
+        FileStamp stamp = StableFiles.stamp(BEYONDERS.resolve(playerId + ".yml")).orElse(null);
+        if (stamp == null) {
+            return PlayerPathway.notBeyonder(player.getName());
+        }
+        OfflinePathway known = offlinePathways.get(playerId);
+        if (known == null || !known.stamp.equals(stamp)) {
+            known = new OfflinePathway(stamp, askCoi(player));
+            offlinePathways.put(playerId, known);
+        }
+        return known.pathway;
+    }
+
+    private PlayerPathway askCoi(OfflinePlayer player) {
         String playerName = player.getName();
         return primaryPathway(player.getUniqueId())
                 .map(primary -> new PlayerPathway(playerName, true, primary.getKey(), primary.getSequence(), actingFraction(primary)))
@@ -158,6 +184,12 @@ public class PathwayService {
         if (config.isDebugCache()) {
             plugin.getLogger().info(message);
         }
+    }
+
+    @Data
+    private static class OfflinePathway {
+        private final FileStamp stamp;
+        private final PlayerPathway pathway;
     }
 
     @Data

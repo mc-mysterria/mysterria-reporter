@@ -11,7 +11,8 @@ documents every endpoint and the response contract.
 ## Layout
 
 - `MysterriaReporter` wires everything; `config/ReporterConfig` is loaded once at startup.
-- `domain/pathway` - `PathwayService` caches single lookups (TTL map) and an async-refreshed roster of all beyonders.
+- `domain/pathway` - `PathwayService` caches single lookups (TTL map) and an async-refreshed roster of all beyonders. An
+  offline player's answer is kept until their CoI file's stamp changes; an online player is always asked from CoI.
 - `domain/beyonder` - bless/rebirth through the COI offline API, beyonder data files and activity logs.
 - `domain/report` - artifact files and the balance export.
 - `util/file/ServerFiles` reads only inside `plugins/CircleOfImagination`; validate names with `isSafeName` first.

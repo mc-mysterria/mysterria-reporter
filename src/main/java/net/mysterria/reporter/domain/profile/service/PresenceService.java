@@ -16,6 +16,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class PresenceService {
 
+    private static final int PLAYERS_PER_TICK = 10;
     private static final NamespacedKey STARTING_CONTINENT = new NamespacedKey("mysterriamap", "starting_continent");
 
     private final Plugin plugin;
@@ -38,8 +39,13 @@ public class PresenceService {
     }
 
     public void beat() {
-        List<Map<String, Object>> online = new ArrayList<>();
-        for (Player player : plugin.getServer().getOnlinePlayers()) {
+        beat(new ArrayDeque<>(plugin.getServer().getOnlinePlayers()), new ArrayList<>());
+    }
+
+    private void beat(Deque<Player> waiting, List<Map<String, Object>> online) {
+        for (int i = 0; i < PLAYERS_PER_TICK && !waiting.isEmpty(); i++) {
+            Player player = waiting.poll();
+            if (!player.isOnline()) continue;
             push.offer(player.getUniqueId(), "granted_titles", grantedTitles(player));
             if (landLookup != null) push.offer(player.getUniqueId(), "land", landLookup.landOf(player));
             if (isVanished(player)) continue;
@@ -50,6 +56,10 @@ public class PresenceService {
             String continent = player.getPersistentDataContainer().get(STARTING_CONTINENT, PersistentDataType.STRING);
             if (continent != null) entry.put("continent", continent);
             online.add(entry);
+        }
+        if (!waiting.isEmpty()) {
+            plugin.getServer().getScheduler().runTask(plugin, () -> beat(waiting, online));
+            return;
         }
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> push.post("/api/internal/players/heartbeat", Map.of("players", online)));
     }
