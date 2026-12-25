@@ -12,6 +12,11 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
@@ -43,6 +48,7 @@ public class ProfileScanService {
             offerFolder("faction", PLUGINS.resolve("MysterriaFactions").resolve("data").resolve("players"), ".yml", this::faction);
             offerFile("marks", MAP.resolve("marks.json"), this::marks);
             offerFolder("titles", PLUGINS.resolve("MysterriaTitles").resolve("playerdata"), ".json", this::titles);
+            offerFile("referrals", PLUGINS.resolve("MysterriaReferrals").resolve("referrals.db"), ProfileScanService::referrals);
             push.flush();
             postIncursions("cosmos-incursion", PLUGINS.resolve("CosmosIncursion").resolve("event_history.json"));
             postIncursions("mysterria-map", MAP.resolve("incursion.json"));
@@ -219,6 +225,28 @@ public class ProfileScanService {
                     "badge", badge(badges, number(earned.get(id))),
                     "season", season));
         }
+        return section;
+    }
+
+    /** The friends each player brought with /refer, their goals and days played. That staff still check one is only told in game. */
+    static Map<UUID, Object> referrals(Path file) {
+        String query = "SELECT r.referrer, r.invited, r.active_days, (SELECT group_concat(milestone) FROM milestone m WHERE m.invited = r.invited) "
+                + "FROM referral r WHERE r.status <> 'VOID' ORDER BY r.created_at";
+        Map<UUID, List<Map<String, Object>>> friends = new HashMap<>();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:file:" + file.toAbsolutePath().toString().replace('\\', '/') + "?mode=ro");
+             Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery(query)) {
+            while (result.next()) {
+                String reached = result.getString(4);
+                friends.computeIfAbsent(UUID.fromString(result.getString(1)), key -> new ArrayList<>()).add(Map.of(
+                        "uuid", result.getString(2),
+                        "activeDays", result.getInt(3),
+                        "reached", reached == null ? List.of() : Arrays.stream(reached.split(",")).sorted().toList()));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        Map<UUID, Object> section = new HashMap<>();
+        friends.forEach((referrer, brought) -> section.put(referrer, Map.of("friends", brought)));
         return section;
     }
 
